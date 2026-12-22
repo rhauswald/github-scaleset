@@ -12,6 +12,10 @@
 
   <name>${nameFormat}</name>
 
+  <properties>
+    <!-- Only for the tests here: no program that uses the library needs it. -->
+    <maven.deploy.skip>true</maven.deploy.skip>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

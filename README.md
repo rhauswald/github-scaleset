@@ -39,8 +39,8 @@ The `listener` module does the loop of steps 3 and 4; the program writes the `Sc
 
 ## Get it
 
-Each tag `v<version>` publishes the projects as packages of this repository on GitHub Packages, the architecture
-tests excepted. A program needs the contract, and at run time the client:
+Each tag `v<version>` publishes the projects as packages of this repository on GitHub Packages, except those that
+only its own tests need: `architecture-tests`, `archunit` and `junit-jupiter`. A program needs the contract, and at run time the client:
 
 ```xml
 <dependency>
