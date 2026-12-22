@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.rhauswald.scaleset</groupId>
+    <artifactId>github-scaleset-parent</artifactId>
+    <version>0.1.0</version>
+  </parent>
+  <groupId>io.github.rhauswald.scaleset.code</groupId>
+  <artifactId>code</artifactId>
+  <packaging>pom</packaging>
+  <name>${nameFormat}</name>
+  <description>The code: the client of GitHub's runner scale sets, the listener built on it, and the rules that keep them apart.</description>
+  <modules>
+    <module>scale-sets</module>
+    <module>listener</module>
+    <module>architecture-tests</module>
+  </modules>
+  <properties>
+    <nameFormat>${root.groupId}.code.${project.artifactId}</nameFormat>
+  </properties>
+</project>

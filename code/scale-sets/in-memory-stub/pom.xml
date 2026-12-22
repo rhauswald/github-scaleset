@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.rhauswald.scaleset.code</groupId>
+    <artifactId>scale-sets</artifactId>
+    <version>0.1.0</version>
+  </parent>
+  <artifactId>scale-sets-in-memory-stub</artifactId>
+  <name>${nameFormat}</name>
+  <description>A made-up GitHub that keeps its scale sets, sessions and jobs in memory, for the tests of programs that use the contract. It opens no port. Only tests depend on it.</description>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.rhauswald.scaleset.code</groupId>
+      <artifactId>scale-sets-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.rhauswald.scaleset.deps</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.rhauswald.scaleset.code</groupId>
+    <artifactId>code</artifactId>
+    <version>0.1.0</version>
+  </parent>
+  <artifactId>listener</artifactId>
+  <name>${nameFormat}</name>
+  <description>The loop of a message session: it polls, hands each message to the program's scaler, and deletes the message once the scaler is done with it. It knows only the contract.</description>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.rhauswald.scaleset.code</groupId>
+      <artifactId>scale-sets-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.rhauswald.scaleset.code</groupId>
+      <artifactId>scale-sets-in-memory-stub</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.rhauswald.scaleset.deps</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

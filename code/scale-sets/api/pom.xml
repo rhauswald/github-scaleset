@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.rhauswald.scaleset.code</groupId>
+    <artifactId>scale-sets</artifactId>
+    <version>0.1.0</version>
+  </parent>
+  <artifactId>scale-sets-api</artifactId>
+  <name>${nameFormat}</name>
+  <description>What a program can do with GitHub's runner scale sets: create and find them, get one-job runner configs, and keep a message session that tells which jobs wait. It names no technology and depends on nothing but the JDK.</description>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.rhauswald.scaleset.deps</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>
