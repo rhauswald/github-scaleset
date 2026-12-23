@@ -53,10 +53,9 @@ final class MadeUpScaleSet {
         session = Optional.of(sessionId);
     }
 
-    // A scale set without a listener has no room for jobs.
+    // The capacity stays: GitHub keeps assigning jobs to a scale set without a session (measured on 2026-12-23).
     void closeSession() {
         session = Optional.empty();
-        reportedCapacity = 0;
     }
 
     boolean hasSession(UUID sessionId) {

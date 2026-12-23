@@ -1,0 +1,46 @@
+name: Contract tests
+
+# Runs the scenarios of code/scale-sets/contract-tests against the real GitHub, weekly and on demand, so that a change
+# at GitHub turns this red. Never on pull requests: it holds a token that may register runners.
+#
+# The secret CONTRACT_TESTS_TOKEN is a fine-grained token for this repository alone with "Administration: read and
+# write"; GITHUB_TOKEN cannot have that permission.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      explorations:
+        description: Also run what is only recorded (about 80 minutes)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: contract-tests
+
+jobs:
+  against-github:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Run the scenarios
+        run: ./mvnw -B -ntp verify -P"$PROFILE" -pl :scale-sets-contract-tests -am
+        env:
+          PROFILE: ${{ inputs.explorations && 'explorations' || 'against-github' }}
+          CONTRACT_TESTS_REPOSITORY: ${{ github.repository }}
+          CONTRACT_TESTS_REF: ${{ github.ref_name }}
+          CONTRACT_TESTS_TOKEN: ${{ secrets.CONTRACT_TESTS_TOKEN }}
+          CONTRACT_TESTS_JOBS_TOKEN: ${{ github.token }}

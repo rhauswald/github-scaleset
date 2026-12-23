@@ -13,7 +13,6 @@ final class MadeUpJob {
 
     private final long runnerRequestId;
     private final JobToQueue what;
-    private final Instant queueTime;
     private State state = State.WAITING;
     private int scaleSetId;
     private Optional<MadeUpRunner> runner = Optional.empty();
@@ -23,10 +22,9 @@ final class MadeUpJob {
     private Optional<Instant> finishTime = Optional.empty();
     private Optional<String> result = Optional.empty();
 
-    MadeUpJob(long runnerRequestId, JobToQueue what, Instant queueTime) {
+    MadeUpJob(long runnerRequestId, JobToQueue what) {
         this.runnerRequestId = runnerRequestId;
         this.what = what;
-        this.queueTime = queueTime;
     }
 
     void offerTo(int newScaleSetId) {
@@ -40,9 +38,13 @@ final class MadeUpJob {
         scaleSetAssignTime = Optional.of(now);
     }
 
-    void start(MadeUpRunner newRunner, Instant now) {
-        state = State.RUNNING;
+    void sendTo(MadeUpRunner newRunner) {
+        state = State.SENT;
         runner = Optional.of(newRunner);
+    }
+
+    void start(Instant now) {
+        state = State.RUNNING;
         runnerAssignTime = Optional.of(now);
     }
 
@@ -55,20 +57,28 @@ final class MadeUpJob {
     void requeue() {
         state = State.WAITING;
         scaleSetId = 0;
+        runner = Optional.empty();
         scaleSetAssignTime = Optional.empty();
     }
 
     boolean isHeldBy(int someScaleSetId) {
         return scaleSetId == someScaleSetId && switch (state) {
-            case AVAILABLE, ASSIGNED, RUNNING -> true;
+            case AVAILABLE, ASSIGNED, SENT, RUNNING -> true;
             case WAITING, FINISHED -> false;
         };
     }
 
+    // Being sent to a runner that does not accept it changes nothing.
+    boolean isNotStartedSince(Instant then) {
+        return (state == State.ASSIGNED || state == State.SENT)
+                && !scaleSetAssignTime.orElseThrow().isAfter(then);
+    }
+
+    // GitHub sends the year 1 as the queue time, which the client reads as none (measured on 2026-12-23).
     JobDetails details() {
         return new JobDetails(runnerRequestId, what.repositoryName(), what.ownerName(),
                 "made-up-job-" + runnerRequestId, what.jobWorkflowRef(), what.jobDisplayName(), runnerRequestId, "push", what.labels(),
-                Optional.of(queueTime), scaleSetAssignTime, runnerAssignTime, finishTime);
+                Optional.empty(), scaleSetAssignTime, runnerAssignTime, finishTime);
     }
 
     JobAsSeenByGitHub seen() {

@@ -1,0 +1,36 @@
+name: Jobs of the contract tests
+
+# Started by the contract tests, never by hand. Each run asks for a label of its own that only a pretend runner of the
+# tests serves, so the step never runs, and the tests delete the run in the end.
+
+run-name: ${{ inputs.name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Tells the contract tests which run is theirs.
+        required: true
+      label:
+        description: The label the jobs ask for.
+        required: true
+      numbers:
+        description: One job for each number, as a JSON list.
+        default: '[1]'
+      timeout-minutes:
+        description: The time limit of each job.
+        default: '60'
+
+permissions: {}
+
+jobs:
+  job:
+    name: job ${{ matrix.number }}
+    strategy:
+      fail-fast: false
+      matrix:
+        number: ${{ fromJSON(inputs.numbers) }}
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: ${{ fromJSON(inputs.timeout-minutes) }}
+    steps:
+      - run: echo "No runner gets here."

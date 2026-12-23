@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-// What every job message tells about its job. A time GitHub did not send is empty.
+// What every job message tells about its job. A time GitHub did not send is empty; queueTime always was (measured on
+// 2026-12-23).
 public record JobDetails(long runnerRequestId, String repositoryName, String ownerName, String jobId,
                          String jobWorkflowRef, String jobDisplayName, long workflowRunId, String eventName,
                          List<String> requestLabels, Optional<Instant> queueTime, Optional<Instant> scaleSetAssignTime,

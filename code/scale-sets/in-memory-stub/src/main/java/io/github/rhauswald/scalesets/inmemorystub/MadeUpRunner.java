@@ -4,8 +4,8 @@ import io.github.rhauswald.scalesets.api.RunnerReference;
 
 import java.util.Optional;
 
-// A runner registered with a JIT config. It is idle once it connected and until it gets a job; it is gone when its
-// one job finished. Used under the made-up GitHub's lock.
+// A runner registered with a JIT config. It is idle once it connected and until it is sent a job, which it accepts at
+// once or not; it is gone when its one job finished. Used under the made-up GitHub's lock.
 final class MadeUpRunner {
 
     private final long id;
@@ -13,6 +13,7 @@ final class MadeUpRunner {
     private final int scaleSetId;
     private final String encodedJitConfig;
     private boolean connected;
+    private boolean accepts;
     private Optional<Long> job = Optional.empty();
 
     MadeUpRunner(long id, String name, int scaleSetId, String encodedJitConfig) {
@@ -22,12 +23,19 @@ final class MadeUpRunner {
         this.encodedJitConfig = encodedJitConfig;
     }
 
-    void connect() {
+    void connect(boolean acceptsItsJob) {
         connected = true;
+        accepts = acceptsItsJob;
     }
 
     void take(long runnerRequestId) {
         job = Optional.of(runnerRequestId);
+    }
+
+    // It did not accept in time. It can be removed now, and is sent nothing more until it connects again.
+    void loseTheJob() {
+        job = Optional.empty();
+        connected = false;
     }
 
     boolean isIdle() {
@@ -52,6 +60,10 @@ final class MadeUpRunner {
 
     String encodedJitConfig() {
         return encodedJitConfig;
+    }
+
+    boolean accepts() {
+        return accepts;
     }
 
     boolean connected() {

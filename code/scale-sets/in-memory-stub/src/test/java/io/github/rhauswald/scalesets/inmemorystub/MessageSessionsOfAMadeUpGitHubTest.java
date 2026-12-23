@@ -80,7 +80,7 @@ class MessageSessionsOfAMadeUpGitHubTest {
         session.nextMessage(0, 1);
 
         assertEquals(Optional.of(none), atOpening);
-        assertEquals(Optional.of(new ScaleSetStatistics(1, 0, 0, 0, 0, 0, 0)), session.session().statistics());
+        assertEquals(Optional.of(new ScaleSetStatistics(0, 1, 1, 0, 0, 0, 0)), session.session().statistics());
         assertEquals("macos", session.session().runnerScaleSet().orElseThrow().name());
         assertFalse(session.session().messageQueueAccessToken().isEmpty());
     }

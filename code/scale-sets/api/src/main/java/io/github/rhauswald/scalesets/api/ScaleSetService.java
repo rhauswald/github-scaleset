@@ -25,6 +25,8 @@ public interface ScaleSetService {
 
     RunnerScaleSet updateScaleSet(int scaleSetId, ScaleSetToWrite scaleSet) throws IOException, InterruptedException;
 
+    // A job assigned to it goes to another scale set only after its 300 seconds without a runner (measured on
+    // 2026-12-23).
     void deleteScaleSet(int scaleSetId) throws IOException, InterruptedException;
 
     JitRunnerConfig generateJitRunnerConfig(int scaleSetId, JitRunnerSetting setting)
@@ -36,6 +38,8 @@ public interface ScaleSetService {
     // Empty when there is no runner of that name.
     Optional<RunnerReference> runnerNamed(String name) throws IOException, InterruptedException;
 
+    // Refused with KnownFailure.JOB_STILL_RUNNING once the runner was sent a job, even if it never accepted (measured
+    // on 2026-12-23).
     void removeRunner(long runnerId) throws IOException, InterruptedException;
 
     // GitHub allows one session per scale set: a second one is refused with KnownFailure.CONFLICT until the first is

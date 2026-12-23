@@ -12,12 +12,10 @@ final class KeptSessions {
 
     private final StateOfAMadeUpGitHub state;
     private final KeptScaleSets scaleSets;
-    private final OfferingOfJobs offering;
 
-    KeptSessions(StateOfAMadeUpGitHub state, KeptScaleSets scaleSets, OfferingOfJobs offering) {
+    KeptSessions(StateOfAMadeUpGitHub state, KeptScaleSets scaleSets) {
         this.state = state;
         this.scaleSets = scaleSets;
-        this.offering = offering;
     }
 
     RunnerScaleSetSession open(int scaleSetId, String owner) throws RequestFailedException {
@@ -42,12 +40,11 @@ final class KeptSessions {
         return scaleSet;
     }
 
-    // Closing a session that is gone already does nothing.
+    // Closing withdraws no offer. Closing a session that is gone already does nothing.
     void close(int scaleSetId, UUID sessionId) {
         MadeUpScaleSet scaleSet = state.scaleSets().get(scaleSetId);
         if (scaleSet != null && scaleSet.hasSession(sessionId)) {
             scaleSet.closeSession();
-            offering.takeBackJobsOf(scaleSetId, false);
         }
     }
 }

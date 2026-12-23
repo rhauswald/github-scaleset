@@ -14,5 +14,6 @@
     <module>api</module>
     <module>github</module>
     <module>in-memory-stub</module>
+    <module>contract-tests</module>
   </modules>
 </project>

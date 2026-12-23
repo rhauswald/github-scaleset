@@ -81,13 +81,13 @@ final class KeptScaleSets {
         return scaleSet;
     }
 
-    // Its session ends, its jobs not running wait again, its runners without a job go.
+    // Its session ends, its runners without a job go. The jobs assigned to it wait out their time without a runner.
     void delete(int scaleSetId) throws RequestFailedException {
         MadeUpScaleSet scaleSet = withId(scaleSetId);
         scaleSet.closeSession();
         state.scaleSets().remove(scaleSetId);
         state.runners().values().removeIf(runner -> runner.scaleSetId() == scaleSetId && runner.job().isEmpty());
-        offering.takeBackJobsOf(scaleSetId, true);
+        offering.takeBackOffersOf(scaleSetId);
     }
 
     RunnerScaleSet asGitHubAnswers(MadeUpScaleSet scaleSet) {
@@ -108,7 +108,7 @@ final class KeptScaleSets {
 
     private void refuseTakenName(int groupId, String name, int exceptScaleSetId) throws RequestFailedException {
         if (named(groupId, name).filter(set -> set.id() != exceptScaleSetId).isPresent()) {
-            throw RefusalsOfAMadeUpGitHub.conflict("The runner group " + groupId + " has a scale set named " + name
+            throw RefusalsOfAMadeUpGitHub.badRequest("The runner group " + groupId + " has a scale set named " + name
                     + " already.");
         }
     }

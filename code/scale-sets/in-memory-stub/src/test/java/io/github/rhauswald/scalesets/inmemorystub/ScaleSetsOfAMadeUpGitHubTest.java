@@ -65,7 +65,7 @@ class ScaleSetsOfAMadeUpGitHubTest {
                 () -> service.createScaleSet(ScaleSetToWrite.named("macos", 1, List.of())));
         RunnerScaleSet inOther = service.createScaleSet(ScaleSetToWrite.named("macos", other.id(), List.of()));
 
-        assertTrue(e.is(KnownFailure.CONFLICT));
+        assertTrue(e.is(KnownFailure.BAD_REQUEST));
         assertEquals(other.id(), inOther.runnerGroupId());
     }
 

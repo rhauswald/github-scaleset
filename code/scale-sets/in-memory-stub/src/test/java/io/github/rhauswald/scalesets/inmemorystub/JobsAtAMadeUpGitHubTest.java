@@ -18,7 +18,7 @@ import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JobsAtAMadeUpGitHubTest {
 
@@ -26,7 +26,8 @@ class JobsAtAMadeUpGitHubTest {
     private final ScaleSetService service = gitHub.service();
 
     @Test
-    void aJobGoesFromAvailableToAssignedToStartedToCompleted() throws Exception {
+    void aJobOfferedFirstGoesFromAvailableToAssignedToStartedToCompleted() throws Exception {
+        gitHub.offerJobsFirst();
         int id = scaleSet("macos", "macos", "arm64");
         MessageSession session = service.openMessageSession(id, "owner");
         long job = gitHub.queueJob(JobToQueue.labelled("macos").named("test"));
@@ -66,7 +67,7 @@ class JobsAtAMadeUpGitHubTest {
 
         assertEquals(Optional.empty(), withoutCapacity);
         assertEquals(List.of(job), waitingBefore);
-        assertEquals(job, withCapacity.orElseThrow().jobsAvailable().getFirst().job().runnerRequestId());
+        assertEquals(job, withCapacity.orElseThrow().jobsAssigned().getFirst().job().runnerRequestId());
         assertEquals(List.of(), gitHub.jobsWaiting());
     }
 
@@ -102,8 +103,8 @@ class JobsAtAMadeUpGitHubTest {
         ScaleSetMessage toSecond = handled(secondSession, 0);
 
         assertNotEquals(gitHub.job(one).scaleSetId(), gitHub.job(two).scaleSetId());
-        assertEquals(1, toFirst.jobsAvailable().size());
-        assertEquals(1, toSecond.jobsAvailable().size());
+        assertEquals(1, toFirst.jobsAssigned().size());
+        assertEquals(1, toSecond.jobsAssigned().size());
         assertEquals(List.of(three), gitHub.jobsWaiting());
     }
 
@@ -114,38 +115,34 @@ class JobsAtAMadeUpGitHubTest {
         session.nextMessage(0, 1);
         long first = gitHub.queueJob(JobToQueue.labelled("macos"));
         long second = gitHub.queueJob(JobToQueue.labelled("macos"));
-        session.acquireJobs(List.of(first));
         gitHub.runnerConnects(service.generateJitRunnerConfig(id, new JitRunnerSetting("r", "_work"))
                 .encodedJitConfig());
 
         gitHub.jobFinishes(first, "failed");
 
-        assertEquals(State.AVAILABLE, gitHub.job(second).state());
+        assertEquals(State.ASSIGNED, gitHub.job(second).state());
         assertEquals(Optional.of("failed"), gitHub.job(first).result());
     }
 
     @Test
-    void aCanceledAssignmentIsQueuedAgainUntilItWasAssignedThreeTimes() throws Exception {
+    void aCanceledAssignmentIsQueuedAgainUntilTheThird() throws Exception {
         int id = scaleSet("macos", "macos");
         MessageSession session = service.openMessageSession(id, "owner");
         session.nextMessage(0, 1);
         long job = gitHub.queueJob(JobToQueue.labelled("macos"));
         long lastMessageId = handled(session, 0).messageId();
-        for (int assignment = 1; assignment <= CourseOfJobs.MOST_ASSIGNMENTS; assignment++) {
-            session.acquireJobs(List.of(job));
+        for (int assignment = 1; assignment < CourseOfJobs.MOST_ASSIGNMENTS; assignment++) {
             gitHub.cancelAssignment(job);
             ScaleSetMessage canceled = handled(session, lastMessageId);
             lastMessageId = canceled.messageId();
 
             assertEquals("canceled", canceled.jobsCompleted().getFirst().result());
-            assertEquals(assignment, gitHub.job(job).assignments());
-            assertEquals(assignment < CourseOfJobs.MOST_ASSIGNMENTS ? 1 : 0, canceled.jobsAvailable().size(),
-                    "A job canceled before its third assignment is offered again.");
+            assertEquals(job, canceled.jobsAssigned().getFirst().job().runnerRequestId());
         }
 
-        assertEquals(State.FINISHED, gitHub.job(job).state());
-        assertEquals(Optional.of("canceled"), gitHub.job(job).result());
-        assertTrue(gitHub.jobsWaiting().isEmpty());
+        assertThrows(IllegalStateException.class, () -> gitHub.cancelAssignment(job));
+        assertEquals(CourseOfJobs.MOST_ASSIGNMENTS, gitHub.job(job).assignments());
+        assertEquals(State.ASSIGNED, gitHub.job(job).state());
     }
 
     @Test
@@ -155,9 +152,8 @@ class JobsAtAMadeUpGitHubTest {
         session.nextMessage(0, 1);
         Optional<Long> nothingYet = gitHub.runnerConnects(service.generateJitRunnerConfig(id,
                 new JitRunnerSetting("early", "_work")).encodedJitConfig());
-        long job = gitHub.queueJob(JobToQueue.labelled("macos"));
 
-        session.acquireJobs(List.of(job));
+        long job = gitHub.queueJob(JobToQueue.labelled("macos"));
 
         assertEquals(Optional.empty(), nothingYet);
         assertEquals(State.RUNNING, gitHub.job(job).state());

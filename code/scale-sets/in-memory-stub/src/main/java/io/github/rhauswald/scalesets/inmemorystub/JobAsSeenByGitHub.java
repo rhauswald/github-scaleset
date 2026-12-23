@@ -13,10 +13,12 @@ public record JobAsSeenByGitHub(long runnerRequestId, State state, OptionalInt s
     public enum State {
         // Queued; no scale set with room fits it yet.
         WAITING,
-        // Offered to a scale set (JobAvailable), not acquired yet.
+        // Offered to a scale set (JobAvailable), not acquired yet; only after MadeUpGitHub.offerJobsFirst.
         AVAILABLE,
-        // Acquired by the scale set, waiting for a runner.
+        // Assigned to the scale set, waiting for a runner.
         ASSIGNED,
+        // Sent to a runner that has not accepted it.
+        SENT,
         RUNNING,
         FINISHED
     }

@@ -7,7 +7,8 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 // The one lock over the whole made-up GitHub. Every call and every test control runs under it and wakes the polls
-// that wait for a change; a call first throws the failure the test injected for it.
+// that wait for a change; a call first throws the failure the test injected for it. What the time that passed brought
+// about happens before each step.
 final class LockOfAMadeUpGitHub {
 
     @FunctionalInterface
@@ -18,10 +19,16 @@ final class LockOfAMadeUpGitHub {
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition changed = lock.newCondition();
     private final InjectedFailures failures = new InjectedFailures();
+    private final Runnable whatTimeBrings;
+
+    LockOfAMadeUpGitHub(Runnable whatTimeBrings) {
+        this.whatTimeBrings = whatTimeBrings;
+    }
 
     <T> T serve(CallToAMadeUpGitHub call, Step<T> step) throws RequestFailedException, InterruptedException {
         lock.lockInterruptibly();
         try {
+            whatTimeBrings.run();
             failures.throwIfAny(call);
             return step.run();
         } finally {
@@ -33,6 +40,7 @@ final class LockOfAMadeUpGitHub {
     <T> T forTheTest(Supplier<T> step) {
         lock.lock();
         try {
+            whatTimeBrings.run();
             return step.get();
         } finally {
             changed.signalAll();
@@ -49,6 +57,8 @@ final class LockOfAMadeUpGitHub {
 
     // Waits under the lock until something changed or the time is up; returns the nanoseconds left.
     long awaitChange(long nanos) throws InterruptedException {
-        return changed.awaitNanos(nanos);
+        long left = changed.awaitNanos(nanos);
+        whatTimeBrings.run();
+        return left;
     }
 }
