@@ -2,53 +2,64 @@ package io.github.rhauswald.scalesets.inmemorystub;
 
 import io.github.rhauswald.scalesets.api.JobMessage;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-// What happens to a job after it was offered: acquired by its scale set, started on a connected runner of that scale
-// set, finished (the runner goes, it was ephemeral), or canceled before a runner took it and queued again, until it
-// was assigned three times. Each step tells the scale set in a job message. Used under the made-up GitHub's lock.
+// What happens to a job after it was offered or assigned: started on a connected runner of its scale set and finished
+// (the runner goes, it was ephemeral), or canceled because no runner came and queued again, until it was assigned three
+// times. Each step tells the scale set in a job message. Used under the made-up GitHub's lock.
 final class CourseOfJobs {
 
+    // Measured on 2026-12-23: how long GitHub leaves a job assigned that is sent to no runner.
+    static final Duration LONGEST_WITHOUT_A_RUNNER = Duration.ofSeconds(300);
+    // Assumed, from the README of the Go client: "up to 3 times". Its "incremental delays" are not made up here.
     static final int MOST_ASSIGNMENTS = 3;
-    private static final Set<String> RESULTS = Set.of("succeeded", "failed", "canceled");
+    private static final Set<String> RESULTS = Set.of("succeeded", "failed", "canceled", "skipped", "abandoned");
 
     private final StateOfAMadeUpGitHub state;
     private final OfferingOfJobs offering;
+    private final RunnersOfJobs runners;
 
-    CourseOfJobs(StateOfAMadeUpGitHub state, OfferingOfJobs offering) {
+    CourseOfJobs(StateOfAMadeUpGitHub state, OfferingOfJobs offering, RunnersOfJobs runners) {
         this.state = state;
         this.offering = offering;
+        this.runners = runners;
     }
 
+    // Only a job offered first, which GitHub was not seen to do, can be acquired.
     List<Long> acquire(MadeUpScaleSet scaleSet, List<Long> runnerRequestIds) {
         List<Long> acquired = new ArrayList<>();
         for (long id : runnerRequestIds) {
             MadeUpJob job = state.jobs().get(id);
             if (job != null && job.state() == JobAsSeenByGitHub.State.AVAILABLE && job.scaleSetId() == scaleSet.id()) {
-                job.assign(state.now());
-                scaleSet.messages().add(new JobMessage.JobAssigned(job.details()));
+                offering.assign(job, scaleSet);
                 acquired.add(id);
             }
         }
-        startOnIdleRunners(scaleSet);
         return acquired;
     }
 
-    Optional<Long> connect(MadeUpRunner runner) {
+    Optional<Long> connect(MadeUpRunner runner, boolean accepts) {
         if (runner.connected()) {
             throw new IllegalStateException("The runner " + runner.name() + " is connected already.");
         }
-        runner.connect();
-        startOnIdleRunners(state.scaleSets().get(runner.scaleSetId()));
+        runner.connect(accepts);
+        runners.sendAssignedJobs(runner.scaleSetId());
         return runner.job();
+    }
+
+    void accept(MadeUpRunner runner) {
+        long sent = runner.job().orElseThrow(() -> new IllegalStateException("The runner " + runner.name()
+                + " was sent no job."));
+        runners.accept(jobIn(sent, JobAsSeenByGitHub.State.SENT));
     }
 
     void finish(long runnerRequestId, String result) {
         if (!RESULTS.contains(result)) {
-            throw new IllegalArgumentException("A job ends as succeeded, failed or canceled, not as " + result + ".");
+            throw new IllegalArgumentException("A job ends as one of " + RESULTS + ", not as " + result + ".");
         }
         MadeUpJob job = jobIn(runnerRequestId, JobAsSeenByGitHub.State.RUNNING);
         MadeUpRunner runner = job.runner().orElseThrow();
@@ -59,36 +70,32 @@ final class CourseOfJobs {
     }
 
     void cancelAssignment(long runnerRequestId) {
-        MadeUpJob job = jobIn(runnerRequestId, JobAsSeenByGitHub.State.ASSIGNED);
-        int scaleSetId = job.scaleSetId();
-        if (job.assignments() < MOST_ASSIGNMENTS) {
-            tell(scaleSetId, new JobMessage.JobCompleted("canceled", 0, "", job.details()));
-            job.requeue();
-        } else {
-            job.finish("canceled", state.now());
-            tell(scaleSetId, new JobMessage.JobCompleted("canceled", 0, "", job.details()));
-        }
+        takeBack(jobIn(runnerRequestId, JobAsSeenByGitHub.State.ASSIGNED));
         offering.offerWaitingJobs();
     }
 
-    private void startOnIdleRunners(MadeUpScaleSet scaleSet) {
-        if (scaleSet == null) {
-            return;
+    // Called before every step, so that time that passed on the clock has had its effect.
+    void takeBackJobsWithoutARunner() {
+        List<MadeUpJob> overdue = state.jobs().values().stream()
+                .filter(job -> job.isWithoutARunnerSince(state.now().minus(LONGEST_WITHOUT_A_RUNNER)))
+                .toList();
+        if (!overdue.isEmpty()) {
+            overdue.forEach(this::takeBack);
+            offering.offerWaitingJobs();
         }
-        for (MadeUpJob job : state.jobs().values()) {
-            if (job.scaleSetId() != scaleSet.id() || job.state() != JobAsSeenByGitHub.State.ASSIGNED) {
-                continue;
-            }
-            Optional<MadeUpRunner> idle = state.runners().values().stream()
-                    .filter(runner -> runner.scaleSetId() == scaleSet.id() && runner.isIdle())
-                    .findFirst();
-            if (idle.isEmpty()) {
-                return;
-            }
-            idle.get().take(job.runnerRequestId());
-            job.start(idle.get(), state.now());
-            scaleSet.messages().add(new JobMessage.JobStarted(idle.get().id(), idle.get().name(), job.details()));
+    }
+
+    private void takeBack(MadeUpJob job) {
+        int scaleSetId = job.scaleSetId();
+        JobMessage canceled;
+        if (job.assignments() < MOST_ASSIGNMENTS) {
+            canceled = new JobMessage.JobCompleted("canceled", 0, "", job.details());
+            job.requeue();
+        } else {
+            job.finish("canceled", state.now());
+            canceled = new JobMessage.JobCompleted("canceled", 0, "", job.details());
         }
+        tell(scaleSetId, canceled);
     }
 
     private MadeUpJob jobIn(long runnerRequestId, JobAsSeenByGitHub.State expected) {

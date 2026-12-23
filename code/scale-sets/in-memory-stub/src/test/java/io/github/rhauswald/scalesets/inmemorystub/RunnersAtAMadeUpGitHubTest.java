@@ -70,9 +70,8 @@ class RunnersAtAMadeUpGitHubTest {
     void aBusyRunnerIsNotRemoved() throws Exception {
         int id = service.createScaleSet(ScaleSetToWrite.named("macos", 1, List.of())).id();
         MessageSession session = service.openMessageSession(id, "owner");
-        long job = gitHub.queueJob(JobToQueue.labelled("macos"));
+        gitHub.queueJob(JobToQueue.labelled("macos"));
         session.nextMessage(0, 1);
-        session.acquireJobs(List.of(job));
         JitRunnerConfig config = service.generateJitRunnerConfig(id, new JitRunnerSetting("runner-1", "_work"));
         gitHub.runnerConnects(config.encodedJitConfig());
 

@@ -9,9 +9,9 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
 
-// Registers runners with JIT configs and finds and removes them as GitHub does: names unique, a busy runner cannot be
-// removed. A JIT config is an opaque string the test hands back to say the runner connected. Used under the made-up
-// GitHub's lock.
+// Registers runners with JIT configs and finds and removes them as GitHub does: names unique, a runner that was sent a
+// job cannot be removed, even if it never accepted. A JIT config is an opaque string the test hands back to say the
+// runner connected. Used under the made-up GitHub's lock.
 final class KeptRunners {
 
     private final StateOfAMadeUpGitHub state;
@@ -46,7 +46,7 @@ final class KeptRunners {
     void remove(long runnerId) throws RequestFailedException {
         MadeUpRunner runner = withId(runnerId);
         if (runner.job().isPresent()) {
-            throw RefusalsOfAMadeUpGitHub.jobStillRunning("The runner " + runner.name() + " still runs a job.");
+            throw RefusalsOfAMadeUpGitHub.jobStillRunning("The runner " + runner.name() + " still has a job.");
         }
         state.runners().remove(runnerId);
     }

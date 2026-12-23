@@ -49,8 +49,8 @@ class MessagesOfAMadeUpGitHubTest {
 
         assertTrue(second.messageId() > first.messageId());
         assertEquals(first.messageId(), firstAgain.messageId());
-        assertEquals(first.jobsAvailable(), firstAgain.jobsAvailable());
-        assertEquals(2, firstAgain.statistics().orElseThrow().totalAvailableJobs(), "Statistics are always current.");
+        assertEquals(first.jobsAssigned(), firstAgain.jobsAssigned());
+        assertEquals(2, firstAgain.statistics().orElseThrow().totalAssignedJobs(), "Statistics are always current.");
     }
 
     @Test
@@ -64,9 +64,9 @@ class MessagesOfAMadeUpGitHubTest {
         ScaleSetMessage first = session.nextMessage(0, 100).orElseThrow();
         ScaleSetMessage second = session.nextMessage(first.messageId(), 100).orElseThrow();
 
-        assertEquals(MessagesOfAScaleSet.MOST_JOB_MESSAGES, first.jobsAvailable().size());
-        assertEquals(10, second.jobsAvailable().size());
-        assertEquals(60, second.statistics().orElseThrow().totalAvailableJobs());
+        assertEquals(MessagesOfAScaleSet.MOST_JOB_MESSAGES, first.jobsAssigned().size());
+        assertEquals(10, second.jobsAssigned().size());
+        assertEquals(60, second.statistics().orElseThrow().totalAssignedJobs());
     }
 
     @Test
@@ -103,7 +103,7 @@ class MessagesOfAMadeUpGitHubTest {
         long job = gitHub.queueJob(JobToQueue.labelled("macos"));
         ScaleSetMessage message = poll.get(LONGEST_WAIT.toMillis(), TimeUnit.MILLISECONDS).orElseThrow();
 
-        assertEquals(job, message.jobsAvailable().getFirst().job().runnerRequestId());
+        assertEquals(job, message.jobsAssigned().getFirst().job().runnerRequestId());
     }
 
     @Test

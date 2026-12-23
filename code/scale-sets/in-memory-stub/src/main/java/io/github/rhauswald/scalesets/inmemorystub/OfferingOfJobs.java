@@ -6,20 +6,28 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-// Queues jobs and offers each waiting one, in the order queued, to a scale set that fits it and has room: the
-// capacity of its last poll minus the jobs it holds. When several fit, the one with the most room gets it (the lowest
-// ID among equals), so jobs for a shared label spread over the scale sets. Used under the made-up GitHub's lock.
+// Queues jobs and gives each waiting one, in the order queued, to a scale set that fits it and has room: the capacity
+// of its last poll minus the jobs it holds. The job is assigned at once, as measured at GitHub, unless the test asked
+// for jobs to be offered first. Assumed, not measured: when several scale sets fit, the one with the most room gets the
+// job (the lowest ID among equals). Used under the made-up GitHub's lock.
 final class OfferingOfJobs {
 
     private final StateOfAMadeUpGitHub state;
+    private final RunnersOfJobs runners;
+    private boolean offersFirst;
 
-    OfferingOfJobs(StateOfAMadeUpGitHub state) {
+    OfferingOfJobs(StateOfAMadeUpGitHub state, RunnersOfJobs runners) {
         this.state = state;
+        this.runners = runners;
+    }
+
+    void offerFirst() {
+        offersFirst = true;
     }
 
     long queue(JobToQueue what) {
         long id = state.nextRunnerRequestId();
-        state.jobs().put(id, new MadeUpJob(id, what, state.now()));
+        state.jobs().put(id, new MadeUpJob(id, what));
         offerWaitingJobs();
         return id;
     }
@@ -35,22 +43,27 @@ final class OfferingOfJobs {
                     .max(byRoom.thenComparing(Comparator.comparingInt(MadeUpScaleSet::id).reversed()));
             chosen.ifPresent(scaleSet -> {
                 job.offerTo(scaleSet.id());
-                scaleSet.messages().add(new JobMessage.JobAvailable(
-                        StateOfAMadeUpGitHub.ADDRESS + "/runnerscalesets/" + scaleSet.id() + "/acquirejobs",
-                        job.details()));
+                if (offersFirst) {
+                    scaleSet.messages().add(new JobMessage.JobAvailable(StateOfAMadeUpGitHub.ADDRESS
+                            + "/runnerscalesets/" + scaleSet.id() + "/acquirejobs", job.details()));
+                } else {
+                    assign(job, scaleSet);
+                }
             });
         }
     }
 
-    // The jobs offered to the scale set and not acquired wait again, as do, when it goes away, those acquired and
-    // not started. Running jobs keep their runners.
-    void takeBackJobsOf(int scaleSetId, boolean alsoAcquired) {
+    void assign(MadeUpJob job, MadeUpScaleSet scaleSet) {
+        job.assign(state.now());
+        scaleSet.messages().add(new JobMessage.JobAssigned(job.details()));
+        runners.sendAssignedJobs(scaleSet.id());
+    }
+
+    // The jobs offered to a deleted scale set and not acquired wait again. Those assigned to it stay assigned until
+    // their time without a runner is over, as measured at GitHub.
+    void takeBackOffersOf(int scaleSetId) {
         for (MadeUpJob job : state.jobs().values()) {
-            if (job.scaleSetId() == scaleSetId && switch (job.state()) {
-                case AVAILABLE -> true;
-                case ASSIGNED -> alsoAcquired;
-                case WAITING, RUNNING, FINISHED -> false;
-            }) {
+            if (job.scaleSetId() == scaleSetId && job.state() == JobAsSeenByGitHub.State.AVAILABLE) {
                 job.requeue();
             }
         }

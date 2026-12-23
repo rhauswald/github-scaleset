@@ -10,9 +10,11 @@ record PartsOfAMadeUpGitHub(LockOfAMadeUpGitHub lock, StateOfAMadeUpGitHub state
 
     static PartsOfAMadeUpGitHub of(Clock clock, Duration holdOfAPoll) {
         StateOfAMadeUpGitHub state = new StateOfAMadeUpGitHub(clock, holdOfAPoll);
-        OfferingOfJobs offering = new OfferingOfJobs(state);
+        RunnersOfJobs runnersOfJobs = new RunnersOfJobs(state);
+        OfferingOfJobs offering = new OfferingOfJobs(state, runnersOfJobs);
         KeptScaleSets scaleSets = new KeptScaleSets(state, offering);
-        return new PartsOfAMadeUpGitHub(new LockOfAMadeUpGitHub(), state, scaleSets, new KeptRunners(state),
-                new KeptSessions(state, scaleSets, offering), offering, new CourseOfJobs(state, offering));
+        CourseOfJobs course = new CourseOfJobs(state, offering, runnersOfJobs);
+        return new PartsOfAMadeUpGitHub(new LockOfAMadeUpGitHub(course::takeBackJobsWithoutARunner), state, scaleSets,
+                new KeptRunners(state), new KeptSessions(state, scaleSets), offering, course);
     }
 }

@@ -3,7 +3,7 @@ package io.github.rhauswald.scalesets.inmemorystub;
 import io.github.rhauswald.scalesets.api.ScaleSetStatistics;
 
 // The statistics of a scale set, counted now. The made-up GitHub counts an acquired job as assigned at once, so
-// acquired and assigned are the same: the jobs acquired and not finished, running or not.
+// acquired and assigned are the same: the jobs assigned and not finished, running or not.
 final class CountsOfAScaleSet {
 
     private CountsOfAScaleSet() {
@@ -19,7 +19,7 @@ final class CountsOfAScaleSet {
             }
             switch (job.state()) {
                 case AVAILABLE -> available++;
-                case ASSIGNED -> assigned++;
+                case ASSIGNED, SENT -> assigned++;
                 case RUNNING -> {
                     assigned++;
                     running++;

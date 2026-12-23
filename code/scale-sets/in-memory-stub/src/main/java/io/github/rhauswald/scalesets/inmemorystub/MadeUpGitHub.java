@@ -16,6 +16,12 @@ import java.util.Optional;
 // A GitHub with runner groups, scale sets, jobs and runners in memory, behaving as GitHub's scale set service does
 // for a program that uses the contract. The test plays the rest of the world: it queues jobs, connects runners, ends
 // jobs and makes calls fail. Safe to use from several threads; opens no port.
+//
+// The contract tests hold it against the real GitHub. As measured there on 2026-12-23: a job is assigned without being
+// offered first; only a poll with a lower capacity withdraws an offer, not a cut-off poll nor a closed session; a job
+// no runner is sent for 300 seconds of the clock is canceled and queued again, even if its scale set or its runner is
+// deleted meanwhile; a runner that was sent a job cannot be removed. Unlike GitHub, it tells of a started job at once,
+// and what a silent runner leads to is left to the test.
 public final class MadeUpGitHub implements ConnectionsToScaleSets {
 
     private static final Duration DEFAULT_HOLD_OF_A_POLL = Duration.ofMillis(100);
@@ -54,12 +60,37 @@ public final class MadeUpGitHub implements ConnectionsToScaleSets {
         return parts.lock().forTheTest(() -> parts.offering().queue(job));
     }
 
-    // The runner made from this JIT config connects to GitHub. Returns the job it started, if one was assigned.
-    public Optional<Long> runnerConnects(String encodedJitConfig) {
-        return parts.lock().forTheTest(() -> parts.course().connect(parts.runners().withJitConfig(encodedJitConfig)));
+    // From now on jobs are offered with JobAvailable and assigned when acquired, as the Go client describes it. GitHub
+    // was not seen to do so (measured on 2026-12-23, for the scale sets of a repository).
+    public void offerJobsFirst() {
+        parts.lock().forTheTest(() -> {
+            parts.offering().offerFirst();
+            return null;
+        });
     }
 
-    // A running job ends with "succeeded", "failed" or "canceled"; its runner goes.
+    // The runner made from this JIT config connects to GitHub. Returns the job it started, if one was assigned.
+    public Optional<Long> runnerConnects(String encodedJitConfig) {
+        return parts.lock().forTheTest(() -> parts.course()
+                .connect(parts.runners().withJitConfig(encodedJitConfig), true));
+    }
+
+    // The runner connects and is sent a job, but does not accept it: the job stays with it and is not started. Returns
+    // the job it was sent, if one was assigned.
+    public Optional<Long> runnerConnectsWithoutAccepting(String encodedJitConfig) {
+        return parts.lock().forTheTest(() -> parts.course()
+                .connect(parts.runners().withJitConfig(encodedJitConfig), false));
+    }
+
+    // The runner accepts the job it was sent, which starts.
+    public void runnerAccepts(String encodedJitConfig) {
+        parts.lock().forTheTest(() -> {
+            parts.course().accept(parts.runners().withJitConfig(encodedJitConfig));
+            return null;
+        });
+    }
+
+    // A running job ends with "succeeded", "failed", "canceled", "skipped" or "abandoned"; its runner goes.
     public void jobFinishes(long runnerRequestId, String result) {
         parts.lock().forTheTest(() -> {
             parts.course().finish(runnerRequestId, result);
@@ -67,7 +98,8 @@ public final class MadeUpGitHub implements ConnectionsToScaleSets {
         });
     }
 
-    // An assigned job no runner took is canceled; it waits again unless it was assigned three times.
+    // An assigned job no runner was sent is canceled before its 300 seconds are over; it waits again unless it was
+    // assigned three times.
     public void cancelAssignment(long runnerRequestId) {
         parts.lock().forTheTest(() -> {
             parts.course().cancelAssignment(runnerRequestId);
