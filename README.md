@@ -42,11 +42,12 @@ one to five times each:
   `JobCompleted` with result `canceled`, and the job is queued again. A scale set that offers 0 by then does not get it
   back. Deleting the scale set, or a runner that never connected, or taking the label off the scale set does not shorten
   this, and the API of the Go client has no call to give a job back.
+- The job is assigned again at once, without a delay. **The third assignment is not taken back:** the job stays `queued`
+  with that scale set, whose next runner still gets it; no other scale set does. (The Go client's README says "up to 3
+  times with incremental delays".)
 - A runner that was sent a job cannot be removed (400), even if it never accepted the job. Removing a runner that is
   gone already is accepted.
 - A second scale set of the same name in a runner group is refused with 400, not with 409.
-- The job is assigned again at once, without a delay. **The third assignment is not taken back:** the job stays `queued`
-  with that scale set. (The Go client's README says "up to 3 times with incremental delays".)
 - A job whose runner accepted it and fell silent ends as failure after 10 minutes. One whose runner keeps renewing it is
   cancelled 5 minutes after its `timeout-minutes`.
 - Cancelling the workflow is told as `JobCompleted` with `canceled` within a second, unless the job runs on a runner
