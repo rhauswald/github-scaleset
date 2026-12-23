@@ -14,7 +14,7 @@ record PartsOfAMadeUpGitHub(LockOfAMadeUpGitHub lock, StateOfAMadeUpGitHub state
         OfferingOfJobs offering = new OfferingOfJobs(state, runnersOfJobs);
         KeptScaleSets scaleSets = new KeptScaleSets(state, offering);
         CourseOfJobs course = new CourseOfJobs(state, offering, runnersOfJobs);
-        return new PartsOfAMadeUpGitHub(new LockOfAMadeUpGitHub(course::takeBackJobsWithoutARunner), state, scaleSets,
+        return new PartsOfAMadeUpGitHub(new LockOfAMadeUpGitHub(course::takeBackJobsNotStarted), state, scaleSets,
                 new KeptRunners(state), new KeptSessions(state, scaleSets), offering, course);
     }
 }

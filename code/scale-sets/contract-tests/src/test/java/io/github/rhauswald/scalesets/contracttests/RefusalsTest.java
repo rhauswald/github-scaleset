@@ -12,6 +12,7 @@ import org.junit.jupiter.api.function.Executable;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,7 +28,7 @@ class RefusalsTest {
                     .orElseThrow().name()), scenario.newScaleSet().runnerGroupId(), scenario.newScaleSet().labels(),
                     true);
 
-            assertRefused(KnownFailure.CONFLICT, () -> scenario.service().createScaleSet(same));
+            assertRefused(KnownFailure.BAD_REQUEST, () -> scenario.service().createScaleSet(same));
         }
     }
 
@@ -55,13 +56,13 @@ class RefusalsTest {
     }
 
     @Test
-    void aRunnerThatWasRemoved() throws Exception {
+    void notTheRemovalOfARunnerThatWasRemoved() throws Exception {
         try (Scenario scenario = new Scenario()) {
             RunnerReference runner = scenario.jitConfig(scenario.scaleSet()).runner().orElseThrow();
             scenario.service().removeRunner(runner.id());
 
             assertEquals(Optional.empty(), scenario.service().runnerNamed(runner.name()));
-            assertRefused(KnownFailure.RUNNER_NOT_FOUND, () -> scenario.service().removeRunner(runner.id()));
+            assertDoesNotThrow(() -> scenario.service().removeRunner(runner.id()));
         }
     }
 

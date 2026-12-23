@@ -1,5 +1,6 @@
 package io.github.rhauswald.scalesets.contracttests;
 
+import io.github.rhauswald.scalesets.api.JitRunnerConfig;
 import io.github.rhauswald.scalesets.api.JobMessage.JobAssigned;
 import io.github.rhauswald.scalesets.api.JobMessage.JobCompleted;
 import io.github.rhauswald.scalesets.api.JobMessage.JobStarted;
@@ -202,6 +203,29 @@ class ExplorationsTest {
             scenario.note("from the first JobAssigned to the other's", other
                     .await(JobAssigned.class, 1, LONGEST_WITHOUT_A_RUNNER)
                     .<Object>map(one -> Duration.between(assigned.at(), one.at())).orElse("none within 390 s"));
+        }
+    }
+
+    // A VM that hangs after its runner connected: can its runner be removed once GitHub took the job back?
+    @Test
+    void whetherARunnerThatDidNotAcceptCanBeRemovedOnceItsJobIsTakenBack() throws Exception {
+        try (Scenario scenario = new Scenario()) {
+            ScaleSetOnTrial scaleSet = scenario.scaleSet();
+            scaleSet.offer(1);
+            scenario.queueJob();
+            JitRunnerConfig config = scenario.jitConfig(scaleSet);
+            scenario.runnerWithAJob(scaleSet, config);
+            scaleSet.offer(0);
+            boolean takenBack = scaleSet.await(JobCompleted.class, 1, LONGEST_WITHOUT_A_RUNNER).isPresent();
+            scenario.note("job taken back from a runner still connected", takenBack);
+
+            String removal = "accepted";
+            try {
+                scenario.service().removeRunner(config.runner().orElseThrow().id());
+            } catch (RequestFailedException e) {
+                removal = "refused as " + e.knownFailures();
+            }
+            scenario.note("removing the runner then", removal);
         }
     }
 

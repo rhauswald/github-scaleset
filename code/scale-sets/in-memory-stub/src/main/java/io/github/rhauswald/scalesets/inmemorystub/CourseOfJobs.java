@@ -9,12 +9,12 @@ import java.util.Optional;
 import java.util.Set;
 
 // What happens to a job after it was offered or assigned: started on a connected runner of its scale set and finished
-// (the runner goes, it was ephemeral), or canceled because no runner came and queued again, until it was assigned three
-// times. Each step tells the scale set in a job message. Used under the made-up GitHub's lock.
+// (the runner goes, it was ephemeral), or canceled because no runner accepted it and queued again, until it was
+// assigned three times. Each step tells the scale set in a job message. Used under the made-up GitHub's lock.
 final class CourseOfJobs {
 
-    // Measured on 2026-12-23: how long GitHub leaves a job assigned that is sent to no runner.
-    static final Duration LONGEST_WITHOUT_A_RUNNER = Duration.ofSeconds(300);
+    // Measured on 2026-12-23: how long GitHub leaves a job assigned that no runner accepts.
+    static final Duration LONGEST_NOT_STARTED = Duration.ofSeconds(300);
     // Assumed, from the README of the Go client: "up to 3 times". Its "incremental delays" are not made up here.
     static final int MOST_ASSIGNMENTS = 3;
     private static final Set<String> RESULTS = Set.of("succeeded", "failed", "canceled", "skipped", "abandoned");
@@ -63,9 +63,11 @@ final class CourseOfJobs {
         }
         MadeUpJob job = jobIn(runnerRequestId, JobAsSeenByGitHub.State.RUNNING);
         MadeUpRunner runner = job.runner().orElseThrow();
-        job.finish(result, state.now());
+        // GitHub tells an abandoned job as a failed one (measured on 2026-12-23).
+        String told = result.equals("abandoned") ? "failed" : result;
+        job.finish(told, state.now());
         state.runners().remove(runner.id());
-        tell(job.scaleSetId(), new JobMessage.JobCompleted(result, runner.id(), runner.name(), job.details()));
+        tell(job.scaleSetId(), new JobMessage.JobCompleted(told, runner.id(), runner.name(), job.details()));
         offering.offerWaitingJobs();
     }
 
@@ -75,9 +77,9 @@ final class CourseOfJobs {
     }
 
     // Called before every step, so that time that passed on the clock has had its effect.
-    void takeBackJobsWithoutARunner() {
+    void takeBackJobsNotStarted() {
         List<MadeUpJob> overdue = state.jobs().values().stream()
-                .filter(job -> job.isWithoutARunnerSince(state.now().minus(LONGEST_WITHOUT_A_RUNNER)))
+                .filter(job -> job.isNotStartedSince(state.now().minus(LONGEST_NOT_STARTED)))
                 .toList();
         if (!overdue.isEmpty()) {
             overdue.forEach(this::takeBack);

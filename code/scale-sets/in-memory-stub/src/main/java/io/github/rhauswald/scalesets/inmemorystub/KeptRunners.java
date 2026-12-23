@@ -43,8 +43,12 @@ final class KeptRunners {
         return state.runners().values().stream().filter(runner -> runner.name().equals(name)).findFirst();
     }
 
+    // Removing a runner that is gone already does nothing.
     void remove(long runnerId) throws RequestFailedException {
-        MadeUpRunner runner = withId(runnerId);
+        MadeUpRunner runner = state.runners().get(runnerId);
+        if (runner == null) {
+            return;
+        }
         if (runner.job().isPresent()) {
             throw RefusalsOfAMadeUpGitHub.jobStillRunning("The runner " + runner.name() + " still has a job.");
         }

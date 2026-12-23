@@ -19,7 +19,7 @@ import java.util.Optional;
 //
 // The contract tests hold it against the real GitHub. As measured there on 2026-12-23: a job is assigned without being
 // offered first; only a poll with a lower capacity withdraws an offer, not a cut-off poll nor a closed session; a job
-// no runner is sent for 300 seconds of the clock is canceled and queued again, even if its scale set or its runner is
+// no runner accepts for 300 seconds of the clock is canceled and queued again, even if its scale set or its runner is
 // deleted meanwhile; a runner that was sent a job cannot be removed. Unlike GitHub, it tells of a started job at once,
 // and what a silent runner leads to is left to the test.
 public final class MadeUpGitHub implements ConnectionsToScaleSets {
@@ -75,7 +75,7 @@ public final class MadeUpGitHub implements ConnectionsToScaleSets {
                 .connect(parts.runners().withJitConfig(encodedJitConfig), true));
     }
 
-    // The runner connects and is sent a job, but does not accept it: the job stays with it and is not started. Returns
+    // The runner connects and is sent a job, but does not accept it: the job is taken back as without a runner. Returns
     // the job it was sent, if one was assigned.
     public Optional<Long> runnerConnectsWithoutAccepting(String encodedJitConfig) {
         return parts.lock().forTheTest(() -> parts.course()

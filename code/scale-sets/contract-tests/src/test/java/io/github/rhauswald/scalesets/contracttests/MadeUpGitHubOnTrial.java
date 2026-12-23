@@ -107,7 +107,7 @@ final class MadeUpGitHubOnTrial implements GitHubOnTrial {
             case FINISHED -> "completed";
         }, job.result().map(result -> switch (result) {
             case "succeeded" -> "success";
-            case "failed", "abandoned" -> "failure";
+            case "failed" -> "failure";
             case "canceled" -> "cancelled";
             default -> result;
         }));

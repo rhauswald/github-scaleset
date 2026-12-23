@@ -108,7 +108,7 @@ final class KeptScaleSets {
 
     private void refuseTakenName(int groupId, String name, int exceptScaleSetId) throws RequestFailedException {
         if (named(groupId, name).filter(set -> set.id() != exceptScaleSetId).isPresent()) {
-            throw RefusalsOfAMadeUpGitHub.conflict("The runner group " + groupId + " has a scale set named " + name
+            throw RefusalsOfAMadeUpGitHub.badRequest("The runner group " + groupId + " has a scale set named " + name
                     + " already.");
         }
     }

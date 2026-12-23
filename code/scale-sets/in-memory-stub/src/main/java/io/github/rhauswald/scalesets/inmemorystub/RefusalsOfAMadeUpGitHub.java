@@ -50,10 +50,6 @@ public final class RefusalsOfAMadeUpGitHub {
         return refusal(400, message, Optional.empty());
     }
 
-    static RequestFailedException conflict(String message) {
-        return refusal(409, message, Optional.empty());
-    }
-
     static RequestFailedException sessionConflict(String message) {
         return refusal(409, message, Optional.of("RunnerScaleSetSessionConflictException"));
     }

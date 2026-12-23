@@ -16,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 // The range leaves room for messages that come only with the next poll.
 class JobsWithoutARunnerTest {
 
-    private static final Duration LEAST = Duration.ofSeconds(240);
-    private static final Duration MOST = Duration.ofSeconds(390);
+    static final Duration LEAST = Duration.ofSeconds(240);
+    static final Duration MOST = Duration.ofSeconds(390);
 
     @Test
     void afterFiveMinutesTheJobIsTakenBackAndAssignedAgain() throws Exception {

@@ -57,6 +57,7 @@ final class MadeUpJob {
     void requeue() {
         state = State.WAITING;
         scaleSetId = 0;
+        runner = Optional.empty();
         scaleSetAssignTime = Optional.empty();
     }
 
@@ -67,8 +68,10 @@ final class MadeUpJob {
         };
     }
 
-    boolean isWithoutARunnerSince(Instant then) {
-        return state == State.ASSIGNED && !scaleSetAssignTime.orElseThrow().isAfter(then);
+    // Being sent to a runner that does not accept it changes nothing.
+    boolean isNotStartedSince(Instant then) {
+        return (state == State.ASSIGNED || state == State.SENT)
+                && !scaleSetAssignTime.orElseThrow().isAfter(then);
     }
 
     // GitHub sends the year 1 as the queue time, which the client reads as none (measured on 2026-12-23).

@@ -4,7 +4,7 @@ import java.util.Objects;
 
 // The job messages a scale set gets.
 // Measured on 2026-12-23, for the scale sets of a repository: a job comes with JobAssigned at once, and JobAvailable
-// never came. A job no runner is sent for 300 seconds is told as JobCompleted with result "canceled" and queued again.
+// never came. A job no runner accepts for 300 seconds is told as JobCompleted with result "canceled" and queued again.
 // JobStarted comes up to 49 seconds after the runner accepted.
 // Assumed, from the Go client: a JobAvailable must be acquired (MessageSession.acquireJobs) or it stays unassigned; a
 // job is assigned again up to three times.

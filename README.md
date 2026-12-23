@@ -29,20 +29,21 @@ The `listener` module does the loop of steps 3 and 4; the program writes the `Sc
 
 ## What GitHub does
 
-GitHub documents little of this. What follows was **measured on 2026-12-23** at the scale sets of a private repository,
-one to four times each:
+GitHub documents little of this. What follows was **measured on 2026-12-23** at the scale sets of repositories, mostly
+one to five times each:
 
 - A job is assigned at once (`JobAssigned`); `JobAvailable` never came.
 - GitHub keeps the capacity of the last poll. **Only a new poll with capacity 0 withdraws an offer.** Cutting off the
   poll or closing the session does not.
-- A job assigned and sent to no runner is taken back after 300 seconds: `JobCompleted` with result `canceled`, and the
+- A job assigned that no runner accepts is taken back after 300 seconds, whether it was sent to one or not: `JobCompleted` with result `canceled`, and the
   job is queued again. A scale set that offers 0 by then does not get it back. Deleting the scale set, or a runner that
   never connected, does not shorten this, and the API of the Go client has no call to give a job back.
-- A runner that was sent a job cannot be removed (400), even if it never accepted the job. If it never does, the job is
-  still `queued` after 10 minutes.
+- A runner that was sent a job cannot be removed (400), even if it never accepted the job. Removing a runner that is
+  gone already is accepted.
+- A second scale set of the same name in a runner group is refused with 400, not with 409.
 - A job with `timeout-minutes: 5` whose runner accepted it and fell silent was `cancelled` after 600 seconds.
-- The result a runner reports is final; `abandoned` shows as failure.
-- `JobStarted` comes 1 to 49 seconds after the runner accepted. `queueTime` is always empty.
+- The result a runner reports is final; `abandoned` is told as `failed`.
+- `JobStarted` comes 1 to 49 seconds after the runner accepted, the other messages within a second. `queueTime` is always empty.
 
 **Assumed**, from the Go client or not at all, and made up accordingly in `MadeUpGitHub`:
 

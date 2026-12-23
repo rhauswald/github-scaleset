@@ -13,9 +13,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
+import static io.github.rhauswald.scalesets.contracttests.JobsWithoutARunnerTest.LEAST;
+import static io.github.rhauswald.scalesets.contracttests.JobsWithoutARunnerTest.MOST;
 import static io.github.rhauswald.scalesets.contracttests.Scenario.A_WHILE;
 import static io.github.rhauswald.scalesets.contracttests.Scenario.SOON;
 import static io.github.rhauswald.scalesets.contracttests.Scenario.assertBetween;
@@ -27,9 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RunnersTest {
 
     @ParameterizedTest
-    @CsvSource({"succeeded, success", "failed, failure", "canceled, cancelled", "skipped, skipped",
-            "abandoned, failure"})
-    void theResultARunnerReportsIsFinal(String reported, String shown) throws Exception {
+    @CsvSource({"succeeded, succeeded, success", "failed, failed, failure", "canceled, canceled, cancelled",
+            "skipped, skipped, skipped", "abandoned, failed, failure"})
+    void theResultARunnerReportsIsFinal(String reported, String told, String shown) throws Exception {
         try (Scenario scenario = new Scenario()) {
             ScaleSetOnTrial scaleSet = scenario.scaleSet();
             scaleSet.offer(1);
@@ -45,7 +46,7 @@ class RunnersTest {
 
             scenario.note("from accepting to JobStarted", Duration.between(accepted, started.at()));
             scenario.note("from reporting " + reported + " to JobCompleted", Duration.between(ended, completed.at()));
-            scenario.note("result in JobCompleted after " + reported, ((JobCompleted) completed.message()).result());
+            assertEquals(told, ((JobCompleted) completed.message()).result());
             assertEquals(new QueuedJobs.JobOnThePage("completed", Optional.of(shown)),
                     scenario.awaitStatus(job, "completed", SOON));
             assertEquals(Optional.empty(), scaleSet.await(JobAssigned.class, 2, A_WHILE));
@@ -69,19 +70,24 @@ class RunnersTest {
         }
     }
 
-    // Once a runner was sent the job, the 300 seconds do not bring it back.
+    // Being sent to a runner does not start the job: the 300 seconds bring it back as without a runner.
     @Test
-    void aJobSentToARunnerThatNeverAcceptsStaysQueued() throws Exception {
+    void aJobSentToARunnerThatNeverAcceptsIsTakenBackToo() throws Exception {
         try (Scenario scenario = new Scenario()) {
             ScaleSetOnTrial scaleSet = scenario.scaleSet();
             scaleSet.offer(1);
             QueuedJobs job = scenario.queueJob();
             scenario.runnerWithAJob(scaleSet).disconnect();
 
-            scenario.pause(Duration.ofMinutes(10));
+            Told completed = scaleSet.await(JobCompleted.class, 1, MOST).orElseThrow();
+            Told assigned = scaleSet.toldSoFar(JobAssigned.class).getFirst();
 
+            Duration held = Duration.between(assigned.at(), completed.at());
+            scenario.note("from JobAssigned to JobCompleted", held);
+            assertEquals("canceled", ((JobCompleted) completed.message()).result());
+            assertBetween(LEAST, held, MOST);
+            assertTrue(scaleSet.await(JobAssigned.class, 2, SOON).isPresent(), "The job was not assigned again.");
             assertEquals("queued", job.onThePage().getFirst().status());
-            assertEquals(List.of(), scaleSet.toldSoFar(JobCompleted.class));
         }
     }
 
