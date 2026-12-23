@@ -17,7 +17,7 @@ The scale set API is a preview at GitHub. When GitHub changes it, this port foll
 2. It creates a **scale set** in a runner group. Its name is a label workflows ask for (`runs-on: my-scale-set`); it
    can carry more labels.
 3. It opens a **message session** on the scale set and polls: each poll waits up to about 50 seconds and tells GitHub
-   how many runners the program could start now. GitHub allows **one session per scale set**; a second one is refused
+   how many jobs the program could run in all, those running included. GitHub allows **one session per scale set**; a second one is refused
    with 409. Two machines that serve the same label each need a scale set of their own, both carrying that label;
    GitHub then gives a job to one that has room.
 4. Each message carries the scale set's **statistics** and the job messages since the last one. Scale on
@@ -34,24 +34,33 @@ one to five times each:
 
 - A job is assigned at once (`JobAssigned`); `JobAvailable` never came.
 - GitHub keeps the capacity of the last poll. **Only a new poll with capacity 0 withdraws an offer.** Cutting off the
-  poll or closing the session does not.
-- A job assigned that no runner accepts is taken back after 300 seconds, whether it was sent to one or not: `JobCompleted` with result `canceled`, and the
-  job is queued again. A scale set that offers 0 by then does not get it back. Deleting the scale set, or a runner that
-  never connected, does not shorten this, and the API of the Go client has no call to give a job back.
+  poll or closing the session does not. Of 20 jobs sent around that poll, none was assigned after it began.
+- **The capacity counts the jobs that run.** With one running and 1 offered, no second job comes. A program with room
+  for one more offers one more than it runs. Offering less than runs ends nothing.
+- Of 12 jobs, a scale set offering 10 got 7 and one offering 20 got 5: more room does not win.
+- A job assigned that no runner accepts is taken back after 300 seconds, whether it was sent to one or not:
+  `JobCompleted` with result `canceled`, and the job is queued again. A scale set that offers 0 by then does not get it
+  back. Deleting the scale set, or a runner that never connected, or taking the label off the scale set does not shorten
+  this, and the API of the Go client has no call to give a job back.
 - A runner that was sent a job cannot be removed (400), even if it never accepted the job. Removing a runner that is
   gone already is accepted.
 - A second scale set of the same name in a runner group is refused with 400, not with 409.
-- A job with `timeout-minutes: 5` whose runner accepted it and fell silent was `cancelled` after 600 seconds.
+- The job is assigned again at once, without a delay. **The third assignment is not taken back:** the job stays `queued`
+  with that scale set. (The Go client's README says "up to 3 times with incremental delays".)
+- A job whose runner accepted it and fell silent ends as failure after 10 minutes. One whose runner keeps renewing it is
+  cancelled 5 minutes after its `timeout-minutes`.
+- Cancelling the workflow is told as `JobCompleted` with `canceled` within a second, unless the job runs on a runner
+  that does not react: then after 5 minutes.
+- A session neither polled nor closed blocks the next one for 60 to 90 seconds. The next one gets the messages not
+  deleted. A session still works after 70 minutes; the client renews its token.
 - The result a runner reports is final; `abandoned` is told as `failed`.
-- `JobStarted` comes 1 to 49 seconds after the runner accepted, the other messages within a second. `queueTime` is always empty.
+- `JobStarted` comes 1 to 49 seconds after the runner accepted, the other messages within a second. `queueTime` is
+  always empty.
 
 **Assumed**, from the Go client or not at all, and made up accordingly in `MadeUpGitHub`:
 
-- A job is assigned at most three times, then ends as canceled. The Go client's README says "up to 3 times with
-  incremental delays"; the delays are not known, and `MadeUpGitHub` has none.
-- Of several scale sets that match, the one with the most room gets the job.
-- The capacity counts the jobs a scale set holds already, running ones included.
-- With more than 50 job messages waiting, the rest comes with the next message.
+- Of several scale sets that match, the one with the most room gets the job. GitHub's rule is not known.
+- With more than 50 job messages waiting, the rest comes with the next message. GitHub sent at most 44 at once.
 
 The [contract tests](#contract-tests) check what was measured every week.
 

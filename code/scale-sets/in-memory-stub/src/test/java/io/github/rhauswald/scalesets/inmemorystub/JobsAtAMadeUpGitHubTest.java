@@ -18,7 +18,7 @@ import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JobsAtAMadeUpGitHubTest {
 
@@ -125,25 +125,24 @@ class JobsAtAMadeUpGitHubTest {
     }
 
     @Test
-    void aCanceledAssignmentIsQueuedAgainUntilItWasAssignedThreeTimes() throws Exception {
+    void aCanceledAssignmentIsQueuedAgainUntilTheThird() throws Exception {
         int id = scaleSet("macos", "macos");
         MessageSession session = service.openMessageSession(id, "owner");
         session.nextMessage(0, 1);
         long job = gitHub.queueJob(JobToQueue.labelled("macos"));
         long lastMessageId = handled(session, 0).messageId();
-        for (int assignment = 1; assignment <= CourseOfJobs.MOST_ASSIGNMENTS; assignment++) {
+        for (int assignment = 1; assignment < CourseOfJobs.MOST_ASSIGNMENTS; assignment++) {
             gitHub.cancelAssignment(job);
             ScaleSetMessage canceled = handled(session, lastMessageId);
             lastMessageId = canceled.messageId();
 
             assertEquals("canceled", canceled.jobsCompleted().getFirst().result());
-            assertEquals(assignment < CourseOfJobs.MOST_ASSIGNMENTS ? 1 : 0, canceled.jobsAssigned().size(),
-                    "A job canceled before its third assignment is assigned again.");
+            assertEquals(job, canceled.jobsAssigned().getFirst().job().runnerRequestId());
         }
 
-        assertEquals(State.FINISHED, gitHub.job(job).state());
-        assertEquals(Optional.of("canceled"), gitHub.job(job).result());
-        assertTrue(gitHub.jobsWaiting().isEmpty());
+        assertThrows(IllegalStateException.class, () -> gitHub.cancelAssignment(job));
+        assertEquals(CourseOfJobs.MOST_ASSIGNMENTS, gitHub.job(job).assignments());
+        assertEquals(State.ASSIGNED, gitHub.job(job).state());
     }
 
     @Test

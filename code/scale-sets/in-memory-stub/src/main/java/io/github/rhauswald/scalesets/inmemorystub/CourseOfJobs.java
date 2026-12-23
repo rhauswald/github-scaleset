@@ -10,12 +10,13 @@ import java.util.Set;
 
 // What happens to a job after it was offered or assigned: started on a connected runner of its scale set and finished
 // (the runner goes, it was ephemeral), or canceled because no runner accepted it and queued again, until it was
-// assigned three times. Each step tells the scale set in a job message. Used under the made-up GitHub's lock.
+// assigned a third time, which is for good. Each step tells the scale set in a job message. Used under the made-up
+// GitHub's lock.
 final class CourseOfJobs {
 
     // Measured on 2026-12-23: how long GitHub leaves a job assigned that no runner accepts.
     static final Duration LONGEST_NOT_STARTED = Duration.ofSeconds(300);
-    // Assumed, from the README of the Go client: "up to 3 times". Its "incremental delays" are not made up here.
+    // Measured on 2026-12-23: the third assignment is not taken back. Between them there is no delay.
     static final int MOST_ASSIGNMENTS = 3;
     private static final Set<String> RESULTS = Set.of("succeeded", "failed", "canceled", "skipped", "abandoned");
 
@@ -72,14 +73,20 @@ final class CourseOfJobs {
     }
 
     void cancelAssignment(long runnerRequestId) {
-        takeBack(jobIn(runnerRequestId, JobAsSeenByGitHub.State.ASSIGNED));
+        MadeUpJob job = jobIn(runnerRequestId, JobAsSeenByGitHub.State.ASSIGNED);
+        if (job.assignments() == MOST_ASSIGNMENTS) {
+            throw new IllegalStateException("The job " + runnerRequestId + " was assigned " + MOST_ASSIGNMENTS
+                    + " times; GitHub leaves it assigned now.");
+        }
+        takeBack(job);
         offering.offerWaitingJobs();
     }
 
     // Called before every step, so that time that passed on the clock has had its effect.
     void takeBackJobsNotStarted() {
         List<MadeUpJob> overdue = state.jobs().values().stream()
-                .filter(job -> job.isNotStartedSince(state.now().minus(LONGEST_NOT_STARTED)))
+                .filter(job -> job.assignments() < MOST_ASSIGNMENTS
+                        && job.isNotStartedSince(state.now().minus(LONGEST_NOT_STARTED)))
                 .toList();
         if (!overdue.isEmpty()) {
             overdue.forEach(this::takeBack);
@@ -88,16 +95,9 @@ final class CourseOfJobs {
     }
 
     private void takeBack(MadeUpJob job) {
-        int scaleSetId = job.scaleSetId();
-        JobMessage canceled;
-        if (job.assignments() < MOST_ASSIGNMENTS) {
-            canceled = new JobMessage.JobCompleted("canceled", 0, "", job.details());
-            job.requeue();
-        } else {
-            job.finish("canceled", state.now());
-            canceled = new JobMessage.JobCompleted("canceled", 0, "", job.details());
-        }
-        tell(scaleSetId, canceled);
+        tell(job.scaleSetId(), new JobMessage.JobCompleted("canceled", 0, "", job.details()));
+        job.runner().ifPresent(MadeUpRunner::loseTheJob);
+        job.requeue();
     }
 
     private MadeUpJob jobIn(long runnerRequestId, JobAsSeenByGitHub.State expected) {

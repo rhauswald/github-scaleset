@@ -9,7 +9,8 @@ import java.util.Optional;
 public interface MessageSession extends AutoCloseable {
 
     // The next message after lastMessageId (0 for the first), waiting up to about 50 seconds; empty when none came.
-    // maxCapacity tells GitHub how many runners the program could start now. A message comes again until it is deleted.
+    // maxCapacity tells GitHub how many jobs the program could run in all, those running included. A message comes
+    // again until it is deleted.
     // Measured on 2026-12-23: GitHub keeps the capacity of the last poll. Only a new poll with a lower one withdraws an
     // offer; ending a poll early or closing the session does not, and jobs are still assigned.
     Optional<ScaleSetMessage> nextMessage(long lastMessageId, int maxCapacity) throws IOException, InterruptedException;

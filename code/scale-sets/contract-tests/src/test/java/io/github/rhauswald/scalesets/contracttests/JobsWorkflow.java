@@ -73,7 +73,12 @@ final class JobsWorkflow {
 
     private List<QueuedJobs.JobOnThePage> jobsOf(long run) throws IOException, InterruptedException {
         List<QueuedJobs.JobOnThePage> jobs = new ArrayList<>();
-        for (JsonNode job : Json.field(get("actions/runs/" + run + "/jobs?per_page=100"), "jobs")) {
+        // GitHub may not know a run yet that it has just started.
+        Http.Answer answer = look("actions/runs/" + run + "/jobs?per_page=100", 200, 404);
+        if (answer.status() == 404) {
+            return jobs;
+        }
+        for (JsonNode job : Json.field(Json.read(answer.body()), "jobs")) {
             JsonNode conclusion = Json.field(job, "conclusion");
             jobs.add(new QueuedJobs.JobOnThePage(Json.text(job, "status"),
                     conclusion.isNull() ? Optional.empty() : Optional.of(conclusion.asString())));
@@ -100,10 +105,14 @@ final class JobsWorkflow {
     }
 
     private JsonNode get(String what) throws IOException, InterruptedException {
+        return Json.read(look(what, 200).body());
+    }
+
+    private Http.Answer look(String what, int... statuses) throws IOException, InterruptedException {
         for (int attempt = 1; ; attempt++) {
             Http.Answer answer = send("GET", what, Optional.empty());
             if (attempt == MOST_ATTEMPTS || !(answer.status() >= 500 || isRateLimited(answer))) {
-                return Json.read(Http.expecting(answer, "A look at the jobs", 200).body());
+                return Http.expecting(answer, "A look at the jobs", statuses);
             }
             waitBeforeTheNext(answer, attempt);
         }

@@ -135,10 +135,14 @@ final class Scenario implements AutoCloseable {
         return runnerWithAJob(scaleSet, jitConfig(scaleSet));
     }
 
+    RunnerOnTrial runner(JitRunnerConfig config) {
+        return gitHub.runner(config);
+    }
+
     RunnerOnTrial runnerWithAJob(ScaleSetOnTrial scaleSet, JitRunnerConfig config)
             throws IOException, InterruptedException {
         assertTrue(scaleSet.await(JobAssigned.class, 1, SOON).isPresent(), "The scale set was assigned no job.");
-        RunnerOnTrial runner = gitHub.runner(config);
+        RunnerOnTrial runner = runner(config);
         runner.connect();
         assertTrue(runner.isSentAJob(SOON), "The runner was sent no job.");
         return runner;

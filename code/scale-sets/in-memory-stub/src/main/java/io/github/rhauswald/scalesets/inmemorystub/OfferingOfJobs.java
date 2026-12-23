@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.Optional;
 
 // Queues jobs and gives each waiting one, in the order queued, to a scale set that fits it and has room: the capacity
-// of its last poll minus the jobs it holds. The job is assigned at once, as measured at GitHub, unless the test asked
-// for jobs to be offered first. Assumed, not measured: when several scale sets fit, the one with the most room gets the
-// job (the lowest ID among equals). Used under the made-up GitHub's lock.
+// of its last poll minus the jobs it holds, running ones included (measured on 2026-12-23). The job is assigned at
+// once, unless the test asked for jobs to be offered first. Made up: when several scale sets fit, the one with the most
+// room gets the job (the lowest ID among equals); GitHub spreads the jobs by a rule not found. Used under the made-up
+// GitHub's lock.
 final class OfferingOfJobs {
 
     private final StateOfAMadeUpGitHub state;

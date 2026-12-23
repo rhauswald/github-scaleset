@@ -20,8 +20,8 @@ import java.util.Optional;
 // The contract tests hold it against the real GitHub. As measured there on 2026-12-23: a job is assigned without being
 // offered first; only a poll with a lower capacity withdraws an offer, not a cut-off poll nor a closed session; a job
 // no runner accepts for 300 seconds of the clock is canceled and queued again, even if its scale set or its runner is
-// deleted meanwhile; a runner that was sent a job cannot be removed. Unlike GitHub, it tells of a started job at once,
-// and what a silent runner leads to is left to the test.
+// deleted meanwhile, but not after its third assignment; a runner that was sent a job cannot be removed. Unlike GitHub,
+// it tells of a started job at once, and what a silent runner leads to is left to the test.
 public final class MadeUpGitHub implements ConnectionsToScaleSets {
 
     private static final Duration DEFAULT_HOLD_OF_A_POLL = Duration.ofMillis(100);
@@ -98,8 +98,8 @@ public final class MadeUpGitHub implements ConnectionsToScaleSets {
         });
     }
 
-    // An assigned job no runner was sent is canceled before its 300 seconds are over; it waits again unless it was
-    // assigned three times.
+    // An assigned job no runner was sent is canceled before its 300 seconds are over; it waits again. Not for
+    // a job assigned the third time, which GitHub does not take back.
     public void cancelAssignment(long runnerRequestId) {
         parts.lock().forTheTest(() -> {
             parts.course().cancelAssignment(runnerRequestId);

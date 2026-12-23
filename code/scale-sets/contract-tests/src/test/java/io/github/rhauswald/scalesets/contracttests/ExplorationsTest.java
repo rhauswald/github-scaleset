@@ -77,27 +77,6 @@ class ExplorationsTest {
         }
     }
 
-    // Whether the capacity counts the runners that are busy or only the free places.
-    @Test
-    void whetherABusyRunnerUsesUpTheCapacity() throws Exception {
-        try (Scenario scenario = new Scenario()) {
-            ScaleSetOnTrial scaleSet = scenario.scaleSet();
-            scaleSet.offer(1);
-            scenario.queueJob();
-            RunnerOnTrial runner = scenario.runnerWithAJob(scaleSet);
-            runner.accept();
-            scaleSet.await(JobStarted.class, 1, SOON).orElseThrow();
-            scenario.queueJob();
-
-            boolean second = scaleSet.await(JobAssigned.class, 2, A_WHILE).isPresent();
-            scenario.note("second job assigned while one runs and 1 is offered", second);
-            scaleSet.offer(0);
-            boolean ended = scaleSet.await(JobCompleted.class, 1, A_WHILE).isPresent();
-            scenario.note("running job ended by offering 0", ended);
-            runner.report("succeeded");
-        }
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {"assigned", "sent", "running"})
     void whatCancellingTheWorkflowTells(String state) throws Exception {
@@ -113,8 +92,8 @@ class ExplorationsTest {
                     scaleSet.await(JobStarted.class, 1, SOON).orElseThrow();
                 }
             }
-            job.cancel();
             Instant cancelled = scenario.now();
+            job.cancel();
 
             Optional<Told> completed = scaleSet.await(JobCompleted.class, 1, Duration.ofMinutes(8));
 
@@ -259,31 +238,6 @@ class ExplorationsTest {
             }
             scenario.note(how + ": status in the end", seen.status() + " " + seen.conclusion().orElse(""));
             scenario.note(how + ": from accepting to the end", Duration.between(accepted, scenario.now()));
-        }
-    }
-
-    // The Go README says "up to 3 times with incremental delays".
-    @Test
-    void howOftenAndHowFastAJobWithoutARunnerIsAssignedAgain() throws Exception {
-        try (Scenario scenario = new Scenario()) {
-            ScaleSetOnTrial scaleSet = scenario.scaleSet();
-            scaleSet.offer(1);
-            QueuedJobs job = scenario.queueJob();
-            for (int time = 1; time <= 5; time++) {
-                Optional<Told> assigned = scaleSet.await(JobAssigned.class, time, Duration.ofMinutes(15));
-                if (assigned.isEmpty()) {
-                    scenario.note("assignment " + time, "none within 15 minutes");
-                    break;
-                }
-                if (time > 1) {
-                    scenario.note("delay before assignment " + time, Duration.between(scaleSet
-                            .toldSoFar(JobCompleted.class).get(time - 2).at(), assigned.get().at()));
-                }
-                scenario.note("assignment " + time + " held for", scaleSet
-                        .await(JobCompleted.class, time, LONGEST_WITHOUT_A_RUNNER).<Object>map(one ->
-                                Duration.between(assigned.get().at(), one.at())).orElse("more than 390 s"));
-            }
-            scenario.note("status in the end", job.onThePage().getFirst().status());
         }
     }
 

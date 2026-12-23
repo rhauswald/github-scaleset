@@ -32,6 +32,12 @@ final class MadeUpRunner {
         job = Optional.of(runnerRequestId);
     }
 
+    // It did not accept in time. It can be removed now, and is sent nothing more until it connects again.
+    void loseTheJob() {
+        job = Optional.empty();
+        connected = false;
+    }
+
     boolean isIdle() {
         return connected && job.isEmpty();
     }
