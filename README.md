@@ -86,12 +86,12 @@ only its own tests need: `architecture-tests`, `scale-sets-contract-tests`, `arc
 <dependency>
   <groupId>io.github.rhauswald.scaleset.code</groupId>
   <artifactId>scale-sets-api</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.rhauswald.scaleset.code</groupId>
   <artifactId>scale-sets-github</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <scope>runtime</scope>
 </dependency>
 ```
